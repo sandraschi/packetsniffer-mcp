@@ -1,12 +1,11 @@
 """Verify sniffer tools register and return expected shapes."""
 
 import asyncio
-import shutil
 import time
 
 from scapy.all import IP, TCP, UDP, Ether, wrpcap
 
-from packetsniffer_mcp.tools.sniffer_tools import _save_capture, packetsniffer_ops
+from packetsniffer_mcp.tools.sniffer_tools import _save_capture, find_tshark, packetsniffer_ops
 
 
 def test_list_interfaces():
@@ -106,7 +105,7 @@ def test_decode_pcap_tshark_dependency(tmp_path):
     wrpcap(str(path), [pkt])
 
     result = asyncio.run(packetsniffer_ops(operation="decode_pcap", file_path=str(path)))
-    if shutil.which("tshark"):
+    if find_tshark():
         assert result["success"]
         assert result["data"]["decoded"] >= 1
     else:
