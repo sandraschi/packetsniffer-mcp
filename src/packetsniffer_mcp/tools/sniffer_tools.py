@@ -144,6 +144,12 @@ async def packetsniffer_ops(
             description="'usb_capture': ask USBPcap to inject descriptors of already-connected devices (default: false)."
         ),
     ] = False,
+    sslkeylog_path: Annotated[
+        str | None,
+        Field(
+            description="Optional path to a TLS keylog file (SSLKEYLOGFILE format, e.g. from Frida/friTap) for 'decode_pcap' to decrypt TLS 1.2/1.3 traffic."
+        ),
+    ] = None,
 ) -> dict:
     """Network interface discovery, live packet capture, and PCAP analysis.
 
@@ -210,7 +216,7 @@ async def packetsniffer_ops(
     elif operation == "stop_capture":
         return _stop_capture(capture_id, save_path)
     elif operation == "decode_pcap":
-        return await asyncio.to_thread(_decode_pcap, file_path, limit)
+        return await asyncio.to_thread(_decode_pcap, file_path, limit, sslkeylog_path)
     elif operation == "analyze_pcap":
         return _analyze_pcap_file(file_path)
     elif operation == "usb_list_hubs":
@@ -674,33 +680,60 @@ def _flatten_layers(layers: dict) -> dict:
     return out
 
 
-def _decode_pcap(file_path: str | None, limit: int) -> dict:
+_TSHARK_ENV_OVERRIDE = "PACKETSNIFFER_MCP_TSHARK"
+_TSHARK_DEFAULT_PATHS = (
+    r"C:\Program Files\Wireshark\tshark.exe",
+    r"C:\Program Files (x86)\Wireshark\tshark.exe",
+)
+
+
+def find_tshark() -> str | None:
+    """Locate tshark executable via env override, PATH, or standard Wireshark installation paths."""
+    candidates = [os.environ.get(_TSHARK_ENV_OVERRIDE), shutil.which("tshark"), *_TSHARK_DEFAULT_PATHS]
+    for candidate in candidates:
+        if candidate and Path(candidate).is_file():
+            return str(candidate)
+    return None
+
+
+def _decode_pcap(file_path: str | None, limit: int, sslkeylog_path: str | None = None) -> dict:
     """Deep protocol decode via tshark (optional dependency - install Wireshark)."""
     if not file_path:
         return {"success": False, "operation": "decode_pcap", "error": "No file_path provided"}
     if not os.path.exists(file_path):
         return {"success": False, "operation": "decode_pcap", "error": f"File does not exist: {file_path}"}
+    if sslkeylog_path and not os.path.exists(sslkeylog_path):
+        return {
+            "success": False,
+            "operation": "decode_pcap",
+            "error": f"sslkeylog_path does not exist: {sslkeylog_path}",
+        }
 
-    tshark = shutil.which("tshark")
+    tshark = find_tshark()
     if not tshark:
         return {
             "success": False,
             "operation": "decode_pcap",
             "error_type": "missing_dependency",
             "error": (
-                "tshark not found on PATH. Install Wireshark to enable deep protocol "
+                "tshark not found on PATH or standard install folders. Install Wireshark to enable deep protocol "
                 "decode (DNS answers, HTTP requests, TLS SNI hostnames)."
             ),
             "suggestions": [
-                "winget install Wireshark",
+                "winget install Wireshark.Wireshark",
+                f"Or set {_TSHARK_ENV_OVERRIDE} to the full path of tshark.exe",
                 "Or keep using analyze_pcap (Scapy) for flow-level summaries.",
             ],
         }
 
     limit = min(max(1, limit), 500)
+    cmd = [tshark, "-r", file_path]
+    if sslkeylog_path:
+        cmd.extend(["-o", f"tls.keylog_file:{sslkeylog_path}"])
+    cmd.extend(["-T", "json", "-c", str(limit)])
     try:
         proc = subprocess.run(
-            [tshark, "-r", file_path, "-T", "json", "-c", str(limit)],
+            cmd,
             capture_output=True,
             text=True,
             timeout=90,
