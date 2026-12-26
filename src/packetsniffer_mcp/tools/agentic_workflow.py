@@ -28,6 +28,7 @@ async def agentic_packetsniffer_mcp_workflow(
         }
 
     tools = available_tools or ["help", "status"]
+    error = "No MCP context"
     if ctx is not None and hasattr(ctx, "sample"):
         # ctx.sample needs the tools themselves, not their names
         found = {name: await mcp.get_tool(name) for name in tools}
@@ -40,23 +41,31 @@ async def agentic_packetsniffer_mcp_workflow(
                 "sampling_used": False,
             }
         try:
-            response = await ctx.sample(
-                messages=workflow_prompt,
-                tools=list(found.values()),
-                max_tokens=2048,
-            )
+            messages = workflow_prompt
+            for _ in range(max_iterations):
+                step = await ctx.sample_step(messages, tools=list(found.values()), max_tokens=2048)
+                if not step.is_tool_use:
+                    return {
+                        "success": True,
+                        "message": "Agentic workflow completed via sampling",
+                        "sampling_used": True,
+                        "result": step.text or "",
+                    }
+                messages = step.history
             return {
-                "success": True,
-                "message": "Agentic workflow completed via sampling",
+                "success": False,
+                "message": "Operation failed",
+                "error": f"The model did not finish within {max_iterations} iterations",
                 "sampling_used": True,
-                "result": response.text or "",
             }
         except Exception as exc:
             logger.warning("Sampling failed: %s", exc)
+            error = str(exc) or type(exc).__name__
 
     return {
         "success": True,
-        "message": "Structured fallback - use a sampling-capable MCP host for full agentic loops",
+        "message": "Structured fallback - use a sampling-capable MCP host or check the server's LLM settings",
+        "error": error,
         "sampling_used": False,
         "suggested_tools": tools,
         "workflow_prompt": workflow_prompt,

@@ -9,7 +9,8 @@ from typing import Optional
 from fastmcp import FastMCP
 
 from packetsniffer_mcp import __version__
-from packetsniffer_mcp.sampling import SamplingHandler
+from packetsniffer_mcp.config import get_llm_config
+from packetsniffer_mcp.sampling import make_sampling_handler
 
 logger = logging.getLogger(__name__)
 
@@ -32,7 +33,7 @@ class _Singleton:
     def _init(self) -> None:
         if self._initialized:
             return
-        sampling_handler = SamplingHandler()
+        sampling_handler = make_sampling_handler(get_llm_config())
         self.mcp = FastMCP(
             name="packetsniffer-mcp",
             version=__version__,

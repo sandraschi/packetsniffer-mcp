@@ -1,48 +1,22 @@
-"""FastMCP sampling handler - delegates to LLM client."""
+"""FastMCP sampling handler for the configured LLM provider."""
 
 from __future__ import annotations
 
-import logging
-from typing import Any
+from fastmcp.client.sampling.handlers.openai import OpenAISamplingHandler
+from openai import AsyncOpenAI
 
-import httpx
-
-from packetsniffer_mcp.config import get_llm_config
-
-logger = logging.getLogger(__name__)
-
-try:
-    from fastmcp import Context
-except ImportError:
-    from fastmcp.server.context import Context  # type: ignore[attr-defined]
+from packetsniffer_mcp.config import LLMProvider
 
 
-class SamplingHandler:
-    """Route MCP sampling to the configured LLM provider."""
-
-    def __init__(self) -> None:
-        self._config = get_llm_config()
-
-    async def __call__(
-        self,
-        context: Context,
-        messages: list[dict[str, Any]],
-        tools: list[dict[str, Any]] | None = None,
-    ) -> dict[str, Any]:
-        del context
-        payload: dict[str, Any] = {"model": self._config.model, "messages": messages}
-        if tools:
-            payload["tools"] = tools
-
-        headers: dict[str, str] = {}
-        if self._config.api_key:
-            headers["Authorization"] = f"Bearer {self._config.api_key}"
-
-        async with httpx.AsyncClient(
-            base_url=self._config.base_url,
-            headers=headers,
-            timeout=120.0,
-        ) as client:
-            response = await client.post("/chat/completions", json=payload)
-            response.raise_for_status()
-            return response.json()
+def make_sampling_handler(config: LLMProvider) -> OpenAISamplingHandler:
+    """Return FastMCP's handler for the provider's OpenAI-compatible endpoint."""
+    base_url = config.base_url.rstrip("/")
+    if config.provider == "google" and not base_url.endswith("/openai"):
+        base_url += "/openai"  # Gemini's OpenAI-compatible API lives below the native one
+    client = AsyncOpenAI(
+        base_url=base_url,
+        api_key=config.api_key or "not-needed",  # local servers ignore it, the SDK insists on one
+        timeout=120.0,
+        max_retries=0,
+    )
+    return OpenAISamplingHandler(default_model=config.model, client=client)

@@ -17,8 +17,8 @@ List available tools, resources, and CodeMode status.
 Server health, version, and tool count.
 
 ### `agentic_packetsniffer_mcp_workflow`
-Multi-step sampling workflow. Requires a sampling-capable MCP client
-(Claude Desktop, Cursor with sampling support).
+Multi-step sampling workflow. Uses the MCP client's LLM if the client supports sampling with tools,
+otherwise the LLM set with `PACKETSNIFFER_MCP_LLM_*`. Stops after `max_iterations` model calls.
 
 ### `packetsniffer_mcp_status_card`
 Prefab UI health card rendered in supporting MCP clients.

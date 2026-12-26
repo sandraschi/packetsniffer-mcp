@@ -11,6 +11,9 @@
   With tshark installed, `tests/test_capture_tshark.py` cross-checks the decoders against Wireshark's dissectors.
 
 ### Fixed
+- The server's own LLM handler, used when the MCP client has no sampling, failed on every call (fleet BUG-135).
+  It is now FastMCP's OpenAI-compatible handler (new dependency `fastmcp[openai]`), also for Gemini.
+- `agentic_packetsniffer_mcp_workflow` ignored `max_iterations`, and its fallback did not say why sampling failed.
 - `agentic_packetsniffer_mcp_workflow` never sampled, it always returned the structured fallback: it passed dict messages
   and tool names, FastMCP 3 needs text and the tools themselves (fleet BUG-118). `result` is now the LLM's text, and
   unknown names in `available_tools` are reported.

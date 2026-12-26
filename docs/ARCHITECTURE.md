@@ -28,5 +28,5 @@ src/packetsniffer_mcp/
 
 ## Sampling
 
-Configured via `PACKETSNIFFER_MCP_SAMPLING_BASE_URL` (default: Ollama on localhost:11434).
+Configured via `PACKETSNIFFER_MCP_LLM_BASE_URL` (default: Ollama on localhost:11434).
 Also works with LM Studio (`http://localhost:1234/v1`) and any OpenAI-compatible endpoint.
