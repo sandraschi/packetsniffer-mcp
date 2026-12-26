@@ -11,6 +11,9 @@
   With tshark installed, `tests/test_capture_tshark.py` cross-checks the decoders against Wireshark's dissectors.
 
 ### Fixed
+- `agentic_packetsniffer_mcp_workflow` never sampled, it always returned the structured fallback: it passed dict messages
+  and tool names, FastMCP 3 needs text and the tools themselves (fleet BUG-118). `result` is now the LLM's text, and
+  unknown names in `available_tools` are reported.
 - `packetsniffer_ops` advertised only `list_interfaces`, `sniff` and `analyze_pcap` in its schema, so MCP clients
   could not call `start_capture`, `capture_status`, `stop_capture` or `decode_pcap`. All operations are now listed;
   a regression test checks the schema against the dispatch.

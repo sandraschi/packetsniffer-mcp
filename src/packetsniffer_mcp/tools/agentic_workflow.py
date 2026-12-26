@@ -29,17 +29,27 @@ async def agentic_packetsniffer_mcp_workflow(
 
     tools = available_tools or ["help", "status"]
     if ctx is not None and hasattr(ctx, "sample"):
+        # ctx.sample needs the tools themselves, not their names
+        found = {name: await mcp.get_tool(name) for name in tools}
+        unknown = [name for name, tool in found.items() if tool is None]
+        if unknown:
+            return {
+                "success": False,
+                "message": "Operation failed",
+                "error": f"Unknown tools: {', '.join(unknown)}",
+                "sampling_used": False,
+            }
         try:
             response = await ctx.sample(
-                messages=[{"role": "user", "content": workflow_prompt}],
-                tools=tools,
+                messages=workflow_prompt,
+                tools=list(found.values()),
                 max_tokens=2048,
             )
             return {
                 "success": True,
                 "message": "Agentic workflow completed via sampling",
                 "sampling_used": True,
-                "result": response,
+                "result": response.text or "",
             }
         except Exception as exc:
             logger.warning("Sampling failed: %s", exc)
